@@ -369,10 +369,23 @@ class Presenter(QObject):
             self._add_files(selected_files)
 
     def set_current_directory(self):
-        self.current_directory = self.view.select_directory_from_dialog()
+        # a cancelled dialog returns '': the folder already selected is kept
+        directory = self.view.select_directory_from_dialog()
+        if directory:
+            self.current_directory = directory
+
+    @staticmethod
+    def _arrival_time(path):
+        """When the file arrived in its folder. A copied or moved file can keep its
+        modification time (Windows, network shares, sync tools), so the latest of
+        the modification time, the creation time (st_birthtime; st_ctime on Windows)
+        and the inode change time (st_ctime on macOS and Linux, also set by a copy
+        or a move) is used."""
+        st = os.stat(path)
+        return max(st.st_mtime, st.st_ctime, getattr(st, "st_birthtime", 0))
 
     def add_latest_file(self):
-        if self.current_directory is not None:
+        if self.current_directory:
             file_names = [
                 f
                 for f in os.listdir(self.current_directory)
@@ -381,7 +394,7 @@ class Presenter(QObject):
             ]
             if file_names:
                 file_names.sort(
-                    key=lambda f: os.path.getmtime(os.path.join(self.current_directory, f))
+                    key=lambda f: self._arrival_time(os.path.join(self.current_directory, f))
                 )
                 latest_file_name = file_names[-1]
                 file = os.path.join(self.current_directory, latest_file_name)

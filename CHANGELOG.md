@@ -2,6 +2,16 @@
 
 All notable changes to myPGM are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- Load latest: closing the "Select acquisition folder" dialog without choosing a folder no longer
+  forgets the folder already selected (Load latest then failed with "The system cannot find the
+  path specified", while the sidebar still showed the old folder).
+- Load latest picks the spectrum that arrived last in the folder, also when it was copied or moved
+  there (Windows, network shares, sync tools keep the file's original modification time): the
+  latest of the modification, creation and change times is used.
+
 ## [2.0.1] - 2026-11-16
 
 ### Fixed

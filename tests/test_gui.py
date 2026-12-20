@@ -222,6 +222,40 @@ def test_load_latest_picks_newest_spectrum(gui, resources, tmp_path):
     assert "newest.txt" in names and "junk.asc.bak" not in names
 
 
+def test_cancelling_the_folder_dialog_keeps_the_acquisition_folder(gui, resources, tmp_path,
+                                                                   monkeypatch):
+    from PyQt5.QtWidgets import QFileDialog
+    p = gui.presenter
+    shutil.copy(resources / "Example_Ruby_1.asc", tmp_path / "spectrum.asc")
+    chosen = [str(tmp_path)]
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory",
+                        staticmethod(lambda *args, **kwargs: chosen[0]))
+    p.set_current_directory()
+    chosen[0] = ""                                          # the dialog is cancelled
+    p.set_current_directory()
+    assert p.current_directory == str(tmp_path)
+    assert gui.view.file_list_widget.dir_label.text() == tmp_path.name
+    p.add_latest_file()
+    assert "spectrum.asc" in [o.filename for o in p.model.values()]
+    assert gui.errors == []
+
+
+def test_load_latest_picks_a_copied_file_that_kept_an_old_modification_time(gui, resources,
+                                                                           tmp_path):
+    # Windows keeps the modification time of a copied or moved file: the spectrum that
+    # arrived last can look older than the ones already in the folder
+    p = gui.presenter
+    shutil.copy(resources / "Example_Ruby_1.asc", tmp_path / "spectrum_001.asc")
+    time.sleep(0.05)
+    shutil.copy2(resources / "Example_Ruby_2.asc", tmp_path / "spectrum_002.asc")
+    old = time.time() - 24 * 3600
+    os.utime(tmp_path / "spectrum_002.asc", (old, old))
+    p.current_directory = str(tmp_path)
+    p.add_latest_file()
+    names = [o.filename for o in p.model.values()]
+    assert "spectrum_002.asc" in names and "spectrum_001.asc" not in names
+
+
 def test_selecting_unknown_file_is_ignored(gui):
     gui.presenter.file_selected_from_file_list(-1)
     assert gui.presenter.current_selected_file is None
